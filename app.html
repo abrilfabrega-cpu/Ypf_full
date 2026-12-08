@@ -891,9 +891,10 @@ alert('Guardado ✓');
    TURNO EMPLEADA
    ========================================== */
 
-function renderShift(){
+async function renderShift(){
 
 if(!shift)return;
+if(!await mauriCheck())return;
 
 $('work').innerHTML=`
 
@@ -2625,6 +2626,19 @@ async function aliasDelete(id){
  const r=await sb.from('checkout_aliases').delete().eq('id',id);if(r.error)return alert(r.error.message);await checkoutAliases();
 }
 
+
+let mauriCheckedShift=null,mauriBusy=false;
+async function mauriCheck(){
+ if(!shift||me.role==='manager'||mauriCheckedShift===shift.id)return true;
+ if(mauriBusy)return false;mauriBusy=true;
+ try{const r=await sb.from('mauri_semita_receipts').select('quantity').eq('shift_id',shift.id).maybeSingle();if(r.error)throw r.error;if(r.data){mauriCheckedShift=shift.id;return true;}
+ $('work').innerHTML='<div class="card"><h2>¿Mauri trajo semitas hoy?</h2><p>Registrá únicamente las semitas nuevas que trajo en este turno. No vuelvas a sumar las que ya registró la empleada anterior.</p><button onclick="document.getElementById(\'mauriQtyBox\').style.display=\'block\'">Sí</button><button class="sec" onclick="mauriSave(0)">No</button><div id="mauriQtyBox" style="display:none"><label>¿Cuántas semitas nuevas trajo?</label><input id="mauriQty" type="number" min="1" max="1000" step="1"><button onclick="mauriSave(Number(document.getElementById(\'mauriQty\').value))">Guardar ingreso</button></div></div>';return false;
+ }catch(e){alert('No se pudo consultar el ingreso de Mauri: '+e.message);return false;}finally{mauriBusy=false;}
+}
+async function mauriSave(q){
+ if(mauriBusy||!shift||!Number.isInteger(q)||q<0||q>1000)return;
+ mauriBusy=true;try{const r=await sb.rpc('record_mauri_semitas',{p_shift:shift.id,p_qty:q});if(r.error)throw r.error;mauriCheckedShift=shift.id;await loadProducts();alert(r.data>0?'Ingreso guardado: '+r.data+' semitas. Incluí estas unidades en la cantidad recibida al comenzar el turno.':'Respuesta guardada.');}catch(e){alert('No se pudo guardar: '+e.message);return;}finally{mauriBusy=false;}renderShift();
+}
 </script>
 
 </body>
