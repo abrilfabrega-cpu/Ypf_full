@@ -30,7 +30,7 @@ async function enrichWeekly(week){
   fetchAll('nonconforming_products','id,product_id,product_name,quantity,reason,notes,photo_path,employee_id,created_at',from,to),
   fetchAll('prepared_shift_counts','id,shift_id,prepared_product_id,made_qty,sold_qty,opening_qty,closing_qty,stock_deducted_qty,updated_at',from,to,'updated_at'),
   sb.from('products').select('id,name,stock_qty,unit_label'),
-  sb.from('prepared_products').select('id,name'),
+  sb.from('prepared_products').select('id,name,stock_product_id'),
   sb.from('profiles').select('id,full_name')
  ]);
  for(const r of [yieldResult,prods,preparedProducts,profiles])if(r.error)throw r.error;const yieldRows=yieldResult.data||[];
@@ -76,7 +76,7 @@ async function enrichWeekly(week){
  const ncCount={};currentNC.forEach(x=>ncCount[x.product_name]=(ncCount[x.product_name]||0)+num(x.quantity));
  const currentShifts=shifts.filter(x=>x.opened_at>=weekStart&&x.opened_at<weekEnd&&!x.is_test);
  const shiftIds=new Set(currentShifts.map(x=>x.id));
- const prepAgg={};prepared.filter(x=>shiftIds.has(x.shift_id)).forEach(x=>{const name=prepNames[x.prepared_product_id]||'Producto';const y=prepAgg[name]||{made:0,sold:0,remaining:0,days:{}};y.made+=num(x.made_qty);const sold=x.sold_qty!=null?num(x.sold_qty):x.closing_qty!=null?num(x.opening_qty)+num(x.made_qty)-num(x.closing_qty):null;if(sold!=null)y.sold+=sold;else y.missing=true;if(x.closing_qty!=null)y.remaining=num(x.closing_qty);const d=keyLocal(shiftsById[x.shift_id]?.opened_at||x.updated_at);y.days[d]=(y.days[d]||0)+num(x.made_qty);prepAgg[name]=y});
+ const prepAgg=Object.fromEntries((preparedProducts.data||[]).map(p=>[p.name,{made:0,sold:0,remaining:0,days:{},purchases:purchaseAgg[p.stock_product_id]||{qty:0,count:0},recorded:false}]));prepared.filter(x=>shiftIds.has(x.shift_id)).forEach(x=>{const name=prepNames[x.prepared_product_id]||'Producto';const y=prepAgg[name]||{made:0,sold:0,remaining:0,days:{}};y.recorded=true;y.made+=num(x.made_qty);const sold=x.sold_qty!=null?num(x.sold_qty):x.closing_qty!=null?num(x.opening_qty)+num(x.made_qty)-num(x.closing_qty):null;if(sold!=null)y.sold+=sold;else y.missing=true;if(x.closing_qty!=null)y.remaining=num(x.closing_qty);const d=keyLocal(shiftsById[x.shift_id]?.opened_at||x.updated_at);y.days[d]=(y.days[d]||0)+num(x.made_qty);prepAgg[name]=y});
  const photos=await Promise.all(currentNC.map(async x=>x.photo_path?(await sb.storage.from('nonconforming-photos').createSignedUrl(x.photo_path,3600)).data?.signedUrl:null));
  const warnings=[];
  if(!closed.length)warnings.push('No hay bolsas terminadas registradas esta semana; no se calcula rendimiento por bolsa.');
@@ -104,7 +104,7 @@ async function enrichWeekly(week){
  list(Object.entries(consumption).filter(([id,v])=>v>0&&products[id]).sort((a,b)=>b[1]-a[1]).slice(0,8),([id,v])=>{const p=products[id],need=Math.max(0,Math.ceil(v-num(p.stock_qty)));return '<div class="item"><b>'+esc(p.name)+'</b>: consumido '+nfmt(v)+' · disponible '+nfmt(p.stock_qty)+' · compra orientativa próxima semana: '+nfmt(need)+' '+esc(p.unit_label||'unid.')+'</div>'}),
  '<p class="muted">Estimaciones basadas en consumos de turnos y stock registrado; no consideran promociones futuras, pérdidas no descontadas ni ajustes administrativos.</p></div>',
  '<div class="card"><h2>🥐 Elaborados y sobrantes</h2>',
- list(Object.entries(prepAgg).sort((a,b)=>b[1].made-a[1].made),([name,x])=>'<div class="item"><b>'+esc(name)+'</b><div>Elaborados: '+nfmt(x.made)+' · Vendidos/registrados: '+(x.missing?'Parcial':nfmt(x.sold))+' · Último sobrante registrado: '+nfmt(x.remaining)+'</div><div class="tiny">'+Object.entries(x.days).sort().map(([d,n])=>d+': '+nfmt(n)).join(' · ')+'</div></div>'),
+ list(Object.entries(prepAgg).sort((a,b)=>b[1].made-a[1].made),([name,x])=>'<div class="item"><b>'+esc(name)+'</b><div>Comprados/ingresados: '+nfmt(x.purchases?.qty||0)+' · Cargas: '+(x.purchases?.count||0)+' · Elaborados: '+(x.recorded?nfmt(x.made):'Sin registro')+' · Vendidos/registrados: '+(!x.recorded?'Sin registro':x.missing?'Parcial':nfmt(x.sold))+' · Último sobrante registrado: '+nfmt(x.remaining)+'</div><div class="tiny">'+Object.entries(x.days).sort().map(([d,n])=>d+': '+nfmt(n)).join(' · ')+'</div></div>'),
  '<p class="muted">Los sobrantes son el último cierre registrado, no la suma de sobrantes diarios (para evitar duplicar mercadería que pasa de un turno al siguiente).</p></div>',
  '<div class="card"><h2>⚠️ Productos no conformes</h2><div class="grid">'+stat('Avisos esta semana',String(currentNC.length),'Anterior: '+prevNC.length)+stat('Cantidad registrada',nfmt(sum(currentNC,x=>x.quantity)))+'</div><h3>Más repetidos</h3>',
  list(Object.entries(ncCount).sort((a,b)=>b[1]-a[1]),([name,v])=>'<div class="item">'+esc(name)+' <b style="float:right">'+nfmt(v)+'</b></div>'),
