@@ -695,6 +695,7 @@ return preparedProducts.map(p=>`
 <div class="prepared">
 
 <b>${esc(p.name)}</b>
+${(()=>{const x=products.find(x=>x.id===p.stock_product_id);return x?.cooked_qty!=null?'<p class="tiny">Último stock confirmado: congelados '+fmt(x.stock_qty-x.cooked_qty)+' · cocinados '+fmt(x.cooked_qty)+'</p>':''})()}
 
 <p class="tiny">
 Completá las cantidades del turno.
@@ -1357,6 +1358,7 @@ $('work').innerHTML=`
 <div class="card">
 
 <h2>Elaborados</h2>
+<button class="sec" onclick="adminPreparedSplit()">❄️ Stock de congelados y cocinados</button>
 
 <p class="muted">
 Administración del stock de productos elaborados.
@@ -2638,6 +2640,18 @@ async function mauriCheck(){
 async function mauriSave(q){
  if(mauriBusy||!shift||!Number.isInteger(q)||q<0||q>1000)return;
  mauriBusy=true;try{const r=await sb.rpc('record_mauri_semitas',{p_shift:shift.id,p_qty:q});if(r.error)throw r.error;mauriCheckedShift=shift.id;await loadProducts();alert(r.data>0?'Ingreso guardado: '+r.data+' semitas. Incluí estas unidades en la cantidad recibida al comenzar el turno.':'Respuesta guardada.');}catch(e){alert('No se pudo guardar: '+e.message);return;}finally{mauriBusy=false;}renderShift();
+}
+
+async function adminPreparedSplit(){
+ await loadProducts();
+ const items=preparedProducts.filter(p=>/^(medialunas|semitas|tortitas|sacramentos)$/i.test(p.name)).map(p=>({...p,stock:products.find(x=>x.id===p.stock_product_id)})).filter(p=>p.stock);
+ $('work').innerHTML='<div class="card"><h2>Stock de congelados y cocinados</h2><p>Configurá las cantidades reales con el turno cerrado. El stock total será la suma de ambas.</p>'+items.map(p=>`<div class="preparedAdmin"><b>${esc(p.name)}</b><p>Total registrado: ${fmt(p.stock.stock_qty)}</p><p>${p.stock.cooked_qty==null?'Pendiente de configurar':'Congelados: '+fmt(p.stock.stock_qty-p.stock.cooked_qty)+' · Cocinados: '+fmt(p.stock.cooked_qty)}</p><label>Congelados</label><input type="number" min="0" step="1" id="frozen_${p.stock.id}" value="${p.stock.cooked_qty==null?'':p.stock.stock_qty-p.stock.cooked_qty}"><label>Cocinados</label><input type="number" min="0" step="1" id="cooked_${p.stock.id}" value="${p.stock.cooked_qty??''}"><button onclick="savePreparedSplit('${p.stock.id}')">Guardar cantidades</button></div>`).join('')+'<button class="sec" onclick="adminPrepared()">Volver</button></div>';
+}
+async function savePreparedSplit(id){
+ const a=$('frozen_'+id).value,b=$('cooked_'+id).value,f=Number(a),c=Number(b);
+ if(a===''||b===''||!Number.isInteger(f)||!Number.isInteger(c)||f<0||c<0){alert('Completá ambas cantidades válidas');return;}
+ if(!confirm('¿Guardar '+f+' congelados y '+c+' cocinados? Total: '+(f+c)))return;
+ const r=await sb.rpc('manager_set_prepared_split',{p_product:id,p_frozen:f,p_cooked:c});if(r.error){alert(r.error.message);return;}alert('Stock actualizado');adminPreparedSplit();
 }
 </script>
 
