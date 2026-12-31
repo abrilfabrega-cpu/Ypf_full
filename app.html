@@ -414,13 +414,46 @@ Turnos
 :''
 }`}
 
+<div id="pelotasQuickAccess" data-native-pelotas="1" style="display:grid;gap:6px;margin-top:8px">
+<button type="button" class="sec" style="margin:0;background:#e5f3fb;color:#0766a4;font-weight:800" onclick="openPelotas()">⚽ Pelotas</button>
+<div class="pelotas-warning" role="status" style="display:none;border:1px solid #f2d099;border-radius:12px;background:#fff4df;color:#834901;padding:12px;font-size:13px;font-weight:700;line-height:1.4"></div>
+</div>
+
 <button class="sec" onclick="checkoutAliases()">🧾 ¿Cómo lo cobro?</button>
 
 <button class="ghost" onclick="logout()">
 Cerrar sesión
 </button>
 `;
+updatePelotasAccess();
+refreshPelotasAccess();
 }
+
+let pelotasAccessData=null,pelotasAccessBusy=false;
+function openPelotas(){window.top.location.href='/pelotas.html?control=1';}
+function updatePelotasAccess(){
+ const box=$('pelotasQuickAccess');if(!box||!me)return;
+ const visible=pelotasAccessData?.enabled!==false;
+ box.style.display=visible||me.role==='manager'?'grid':'none';
+ box.querySelector('button').textContent=visible?'⚽ Pelotas':'⚽ Pelotas (oculta)';
+ const warning=box.querySelector('.pelotas-warning'),stock=pelotasAccessData?.stock||[];
+ const low=stock.filter(p=>p.quantity!==null&&p.quantity<=2);
+ const total=stock.length===4&&stock.every(p=>p.quantity!==null)?stock.reduce((n,p)=>n+p.quantity,0):null;
+ const parts=low.map(p=>p.name+': '+(p.quantity===0?'agotada':'quedan '+p.quantity));
+ if(total!==null&&total<=2)parts.unshift(total===0?'No quedan pelotas':'Solo quedan '+total+' en total');
+ warning.textContent=parts.length?'⚠️ Pelotas · stock bajo: '+parts.join(' · '):'';
+ warning.style.display=visible&&parts.length?'block':'none';
+}
+async function refreshPelotasAccess(){
+ if(!me||pelotasAccessBusy)return;pelotasAccessBusy=true;
+ try{
+ const [cfg,stock]=await Promise.all([sb.from('pelotas_settings').select('enabled').eq('id',true).single(),sb.from('pelotas_stock').select('id,name,quantity')]);
+ if(cfg.error||stock.error)throw cfg.error||stock.error;
+ pelotasAccessData={enabled:cfg.data.enabled,stock:stock.data||[]};updatePelotasAccess();
+ }catch(e){console.warn('Stock de pelotas',e);}finally{pelotasAccessBusy=false;}
+}
+setInterval(()=>{if(!document.hidden)refreshPelotasAccess()},12000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPelotasAccess()});
 
 function employeeHome(){
 
@@ -1223,7 +1256,11 @@ $('work').innerHTML=`
 
 <div class="card">
 
-<h2>Administración</h2>\n\n<button class="sec" onclick="adminNonconforming()">⚠️ Productos no conformes</button>
+<h2>Administración</h2>
+
+<button class="sec" style="background:#e5f3fb;color:#0766a4;font-weight:800" onclick="openPelotas()">⚽ Pelotas · Control de stock</button>
+
+<button class="sec" onclick="adminNonconforming()">⚠️ Productos no conformes</button>
 
 <button onclick="window.top.location.href=&#39;/stock-audit.html&#39;">📋 Auditoría de stock e historial</button>
 
