@@ -1,0 +1,18 @@
+{
+  "id": "/pelotas.html",
+  "name": "Pelotas · YPF Tres Soles",
+  "short_name": "Pelotas YPF",
+  "start_url": "/pelotas.html",
+  "scope": "/pelotas.html",
+  "display": "standalone",
+  "background_color": "#f1f7fb",
+  "theme_color": "#06629c",
+  "icons": [
+    {
+      "src": "/pelotas-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
