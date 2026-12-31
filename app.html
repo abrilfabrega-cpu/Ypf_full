@@ -253,6 +253,8 @@ let shiftUsage={};
 let closingShift=false;
 let preparedProducts=[];
 let changingUsage=false;
+let preparedSaving=false, preparedRenderSeq=0, preparedSnapshot=null;
+let preparedDraftMemory={};
 
 const $=x=>document.getElementById(x);
 
@@ -679,7 +681,7 @@ changingUsage=false;
    ELABORADOS
    ========================================== */
 
-function preparedHTML(){
+function preparedHTML(rows){
 
 if(!preparedProducts.length){
 
@@ -711,7 +713,8 @@ id="prep_open_${p.id}"
 type="number"
 min="0"
 step="1"
-oninput="updatePreparedCalculation('${p.id}')"
+value="${esc(preparedInputValue(rows,p.id,'open'))}"
+oninput="cachePreparedDraft('${p.id}');updatePreparedCalculation('${p.id}')"
 >
 
 <label>
@@ -723,7 +726,8 @@ id="prep_made_${p.id}"
 type="number"
 min="0"
 step="1"
-oninput="updatePreparedCalculation('${p.id}')"
+value="${esc(preparedInputValue(rows,p.id,'made'))}"
+oninput="cachePreparedDraft('${p.id}');updatePreparedCalculation('${p.id}')"
 >
 
 <label>
@@ -735,7 +739,8 @@ id="prep_close_${p.id}"
 type="number"
 min="0"
 step="1"
-oninput="updatePreparedCalculation('${p.id}')"
+value="${esc(preparedInputValue(rows,p.id,'close'))}"
+oninput="cachePreparedDraft('${p.id}');updatePreparedCalculation('${p.id}')"
 >
 
 <div
@@ -765,7 +770,7 @@ const box=$('prep_calc_'+id);
 
 if(!box)return;
 
-if(a===''||b===''||c===''){
+if(a==null||b==null||c==null||a===''||b===''||c===''){
 
 box.textContent='Vendidas: —';
 
@@ -788,105 +793,94 @@ return;
 box.textContent='Vendidas: '+fmt(sold);
 }
 
-async function loadPreparedCounts(){
-
-if(!shift)return;
-
-const r=await sb
-.from('prepared_shift_counts')
-.select('*')
-.eq('shift_id',shift.id);
-
-if(r.error){
-
-console.error(r.error);
-
-return;
+const prepKeys={open:'opening_qty',made:'made_qty',close:'closing_qty'};
+function preparedDraftKey(sid){return 'ypf_prepared_v2_'+sid;}
+function readPreparedDrafts(sid){
+ const k=preparedDraftKey(sid);
+ if(preparedDraftMemory[k])return preparedDraftMemory[k];
+ try{return preparedDraftMemory[k]=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch{return preparedDraftMemory[k]={};}
 }
-
-(r.data||[]).forEach(x=>{
-
-const a=$(
-'prep_open_'+x.prepared_product_id
-);
-
-const b=$(
-'prep_made_'+x.prepared_product_id
-);
-
-const c=$(
-'prep_close_'+x.prepared_product_id
-);
-
-if(a)a.value=x.opening_qty;
-
-if(b)b.value=x.made_qty;
-
-if(c && x.closing_qty!=null){
-c.value=x.closing_qty;
+function writePreparedDrafts(sid,data){
+ const k=preparedDraftKey(sid);preparedDraftMemory[k]=data;
+ try{if(Object.keys(data).length)localStorage.setItem(k,JSON.stringify(data));else localStorage.removeItem(k);}catch(e){console.warn('Borrador de elaborados: almacenamiento local no disponible',e);}
 }
-
-updatePreparedCalculation(
-x.prepared_product_id
-);
-
-});
+function cachePreparedDraft(id){
+ if(!shift?.id)return;
+ const vals={};
+ for(const k of Object.keys(prepKeys)){const input=$('prep_'+k+'_'+id);if(!input)return;vals[k]=input.value;}
+ const all=readPreparedDrafts(shift.id);all[id]={...vals,ts:Date.now()};
+ writePreparedDrafts(shift.id,all);
 }
-
+function preparedInputValue(rows,id,k){
+ const row=rows.find(x=>x.prepared_product_id===id);
+ const draft=readPreparedDrafts(shift.id)[id];
+ if(draft && (!row||Number(draft.ts)>=(Date.parse(row.updated_at)||0)))return draft[k]??'';
+ return row?.[prepKeys[k]]??'';
+}
+async function fetchPreparedCounts(sid){
+ const r=await sb.from('prepared_shift_counts').select('*').eq('shift_id',sid);
+ if(r.error)throw new Error('No se pudieron recuperar los elaborados. '+r.error.message);
+ return r.data||[];
+}
+function collectPreparedRow(p,finalRequired){
+ const fields={};
+ for(const k of Object.keys(prepKeys)){
+  const el=$('prep_'+k+'_'+p.id);
+  if(!el)throw new Error('Los elaborados todavía no están cargados. Volvé al turno e intentá nuevamente.');
+  const raw=el.value.trim();
+  if(raw===''){
+   if(k==='close'&&!finalRequired){fields[prepKeys[k]]=null;continue;}
+   throw new Error('Completá '+(k==='open'?'lo recibido':k==='made'?'lo cocinado':'lo que queda')+' de '+p.name+'. Si no hubo, escribí 0.');
+  }
+  const n=Number(raw);
+  if(!Number.isSafeInteger(n)||n<0)throw new Error('Ingresá un número entero válido en '+p.name+'.');
+  fields[prepKeys[k]]=n;
+ }
+ if(fields.closing_qty!=null&&fields.opening_qty+fields.made_qty<fields.closing_qty)throw new Error('La cantidad final de '+p.name+' supera lo recibido más lo cocinado.');
+ return {shift_id:shift.id,prepared_product_id:p.id,user_id:me.id,...fields};
+}
+function comparePreparedRows(rows,expected,closed=false){
+ for(const x of expected){
+  const got=rows.find(r=>r.prepared_product_id===x.prepared_product_id);
+  const name=preparedProducts.find(p=>p.id===x.prepared_product_id)?.name||'elaborado';
+  if(!got||Object.values(prepKeys).some(k=>got[k]!==x[k]))throw new Error('Los datos guardados de '+name+' no coinciden. Volvé al turno y revisalos antes de cerrar.');
+  const sold=x.opening_qty+x.made_qty-x.closing_qty;
+  if(closed&&(got.sold_qty!==sold||got.stock_deducted_qty!==sold))throw new Error('El descuento de '+name+' no coincide con el resumen confirmado.');
+ }
+}
+async function persistPreparedRows(sid,rows){
+ const existing=await fetchPreparedCounts(sid);
+ const warnings=rows.filter(x=>x.opening_qty===0&&x.made_qty===0&&(x.closing_qty===0||x.closing_qty===null)&&existing.some(y=>y.prepared_product_id===x.prepared_product_id&&(y.opening_qty>0||y.made_qty>0||y.closing_qty>0)));
+ if(warnings.length&&!confirm('Estás reemplazando cantidades ya guardadas por ceros en: '+warnings.map(x=>preparedProducts.find(p=>p.id===x.prepared_product_id)?.name).join(', ')+'. ¿Son correctos estos ceros?'))throw new Error('No se cambiaron las cantidades guardadas.');
+ if(!shift||shift.id!==sid)throw new Error('El turno cambió. Volvé a abrirlo.');
+ const r=await sb.from('prepared_shift_counts').upsert(rows.map(x=>({...x,updated_at:new Date().toISOString()})),{onConflict:'shift_id,prepared_product_id'});
+ if(r.error)throw r.error;
+ const saved=await fetchPreparedCounts(sid);comparePreparedRows(saved,rows);
+ const drafts=readPreparedDrafts(sid);
+ for(const x of rows){
+  const d=drafts[x.prepared_product_id];
+  if(d&&Object.keys(prepKeys).every(k=>String(x[prepKeys[k]]??'')===String(d[k]??'')))delete drafts[x.prepared_product_id];
+ }
+ writePreparedDrafts(sid,drafts);
+ return saved;
+}
+async function verifyPreparedSnapshot(sid,closed=false){
+ const snap=preparedSnapshot;
+ if(!snap||snap.sid!==sid||snap.rows.length!==preparedProducts.length||!snap.rows.length)throw new Error('Revisá y guardá nuevamente el resumen de elaborados antes de cerrar.');
+ comparePreparedRows(await fetchPreparedCounts(sid),snap.rows,closed);
+}
+function lockPreparedForm(locked){
+ document.querySelectorAll('input[id^="prep_"],button[onclick^="savePreparedProduct"],#prepareCloseBtn').forEach(el=>el.disabled=locked);
+}
 async function savePreparedProduct(id){
-
-if(!shift)return;
-
-const opening=
-Number(
-$('prep_open_'+id)?.value||0
-);
-
-const made=
-Number(
-$('prep_made_'+id)?.value||0
-);
-
-const closeValue=
-$('prep_close_'+id)?.value;
-
-const closing=
-closeValue===''?
-null:
-Number(closeValue);
-
-const r=await sb
-.from('prepared_shift_counts')
-.upsert({
-
-shift_id:shift.id,
-
-prepared_product_id:id,
-
-user_id:me.id,
-
-opening_qty:opening,
-
-made_qty:made,
-
-closing_qty:closing,
-
-updated_at:new Date().toISOString()
-
-},{
-onConflict:'shift_id,prepared_product_id'
-});
-
-if(r.error){
-
-alert(r.error.message);
-
-return;
+ if(!shift||preparedSaving||closingShift)return;
+ preparedSaving=true;lockPreparedForm(true);
+ try{
+  const p=preparedProducts.find(x=>x.id===id);
+  if(!p)throw new Error('Elaborado no encontrado');
+  const row=collectPreparedRow(p,false);await persistPreparedRows(shift.id,[row]);alert('Guardado y verificado ✓');
+ }catch(e){alert(e.message||String(e));}finally{preparedSaving=false;lockPreparedForm(false);}
 }
-
-alert('Guardado ✓');
-}
-
 
 /* ==========================================
    TURNO EMPLEADA
@@ -894,9 +888,19 @@ alert('Guardado ✓');
 
 async function renderShift(){
 
-if(!shift)return;
+if(!shift||preparedSaving||closingShift)return;
+const sid=shift.id,seq=++preparedRenderSeq;
+preparedSnapshot=null;
 if(!await mauriCheck())return;
-
+if(!shift||shift.id!==sid||seq!==preparedRenderSeq)return;
+$('work').innerHTML='<div class="card"><h2>Cargando turno…</h2><p>Recuperando los elaborados guardados.</p></div>';
+let saved;
+try{
+ if(!preparedProducts.length)await loadPreparedProducts();
+ if(!preparedProducts.length)throw new Error('No se pudo cargar la lista de elaborados.');
+ saved=await fetchPreparedCounts(sid);
+}catch(e){if(shift?.id===sid&&seq===preparedRenderSeq)$('work').innerHTML='<div class="card"><p>'+esc(e.message)+'</p><button onclick="renderShift()">Reintentar</button></div>';return;}
+if(!shift||shift.id!==sid||seq!==preparedRenderSeq)return;
 $('work').innerHTML=`
 
 <div class="card">
@@ -918,7 +922,7 @@ ${employeeStock()}
 
 <button class="sec" onclick="nonconformingForm()">⚠️ Registrar producto no conforme</button>\n\n<h3>Elaborados</h3>
 
-${preparedHTML()}
+${preparedHTML(saved)}
 
 <h3>Leches utilizadas</h3>\n<p class="muted">Ingresá el consumo total de cada leche en este turno (por ejemplo 0,5 o 1,5). Podés escribir coma o punto. No redondees sachets abiertos a llenos o vacíos. El stock se descuenta al cerrar el turno.</p>\n${milkQuantityHTML()}\n\n<h3>Sobrante de caja</h3>
 
@@ -932,6 +936,7 @@ placeholder="Sobrante de caja"
 >
 
 <button
+id="prepareCloseBtn"
 class="red"
 onclick="showCloseSummary()">
 Cerrar turno
@@ -940,7 +945,7 @@ Cerrar turno
 </div>
 `;
 
-loadPreparedCounts();
+preparedProducts.forEach(p=>updatePreparedCalculation(p.id));
 loadClosingFields();
 }
 
@@ -994,76 +999,25 @@ shiftR.data?.cash_surplus||0;
 }
 
 async function saveAllPreparedBeforeSummary(){
-
-for(const p of preparedProducts){
-
-const a=$('prep_open_'+p.id);
-const b=$('prep_made_'+p.id);
-const c=$('prep_close_'+p.id);
-
-if(!a||!b||!c)continue;
-
-if(c.value===''){
-
-throw new Error(
-`Completá la cantidad final de ${p.name}.`
-);
-
-}
-
-const opening=Number(a.value||0);
-const made=Number(b.value||0);
-const closing=Number(c.value);
-
-if(opening+made-closing<0){
-
-throw new Error(
-`Revisá las cantidades de ${p.name}.`
-);
-
-}
-
-const r=await sb
-.from('prepared_shift_counts')
-.upsert({
-
-shift_id:shift.id,
-
-prepared_product_id:p.id,
-
-user_id:me.id,
-
-opening_qty:opening,
-
-made_qty:made,
-
-closing_qty:closing,
-
-updated_at:new Date().toISOString()
-
-},{
-onConflict:'shift_id,prepared_product_id'
-});
-
-if(r.error){
-throw r.error;
-}
-
-}
+ if(!preparedProducts.length)throw new Error('No se cargaron los elaborados. Reintentá antes de cerrar.');
+ const sid=shift.id;
+ const rows=preparedProducts.map(p=>collectPreparedRow(p,true));
+ await persistPreparedRows(sid,rows);
+ if(!shift||shift.id!==sid)throw new Error('El turno cambió.');
+ preparedSnapshot={sid,rows};
+ return rows;
 }
 
 async function showCloseSummary(){
 
-if(closingShift||!shift)return;
+if(closingShift||preparedSaving||!shift)return;
+preparedSaving=true;lockPreparedForm(true);
 
 try{
-
-await saveAllPreparedBeforeSummary();
-
-
+const cash=Number($('cashSurplus')?.value||0);
+const savedRows=await saveAllPreparedBeforeSummary();
 const whole=0;
 const skim=0;
-const cash=Number($('cashSurplus')?.value||0);
 
 const usageRows=products
 
@@ -1087,38 +1041,9 @@ ${fmt(shiftUsage[p.id])}
 
 .join('');
 
-const preparedRows=
-preparedProducts.map(p=>{
-
-const a=
-Number(
-$('prep_open_'+p.id)?.value||0
-);
-
-const b=
-Number(
-$('prep_made_'+p.id)?.value||0
-);
-
-const c=
-Number(
-$('prep_close_'+p.id)?.value||0
-);
-
-return `
-
-<div class="item">
-
-${esc(p.name)}
-
-<b style="float:right">
-${fmt(a+b-c)} vendidas
-</b>
-
-</div>
-
-`;
-
+const preparedRows=savedRows.map(x=>{
+const p=preparedProducts.find(p=>p.id===x.prepared_product_id);
+return `<div class="item">${esc(p.name)}<b style="float:right">${fmt(x.opening_qty+x.made_qty-x.closing_qty)} vendidas</b><div class="tiny">Recibidas: ${fmt(x.opening_qty)} · Cocinadas: ${fmt(x.made_qty)} · Quedan: ${fmt(x.closing_qty)}</div></div>`;
 }).join('');
 
 $('work').innerHTML=`
@@ -1176,7 +1101,7 @@ alert(
 e.message||String(e)
 );
 
-}
+}finally{preparedSaving=false;lockPreparedForm(false);}
 }
 
 async function closeShift(whole,skim,cash){
@@ -1211,6 +1136,7 @@ btn.textContent=
 
 try{
 
+await verifyPreparedSnapshot(shift.id);
 const r=await sb.rpc(
 'close_shift_atomic',
 {
@@ -1230,6 +1156,7 @@ if(r.error){
 throw r.error;
 }
 
+await verifyPreparedSnapshot(shift.id,true);
 const verify=await sb
 .from('shifts')
 .select('status,closed_at')
@@ -1248,6 +1175,7 @@ throw new Error(
 
 }
 
+writePreparedDrafts(shift.id,{});preparedSnapshot=null;
 shift=null;
 shiftUsage={};
 
