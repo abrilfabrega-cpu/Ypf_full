@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06629c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pelotas YPF">
+<link rel="manifest" href="/pelotas.webmanifest">
+<link rel="icon" href="/pelotas-icon.svg" type="image/svg+xml">
+<title>Pelotas · YPF Tres Soles</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#12364c;background:#f1f7fb;--blue:#0766a4;--muted:#668094;--line:#dbe9f1}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}button,input{font:inherit}button,a.btn{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #62b8e8;outline-offset:3px}
+.header{background:#fff;border-bottom:1px solid var(--line);padding:20px max(18px,env(safe-area-inset-left));padding-top:max(20px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-size:13px;font-weight:800;letter-spacing:.06em;color:var(--blue)}h1{font-size:30px;line-height:1.05;margin:5px 0 0;letter-spacing:-.025em}.header-btn{border:1px solid var(--line);border-radius:12px;background:#f5faff;color:var(--blue);font-size:13px;font-weight:700;padding:12px;text-decoration:none;white-space:nowrap}
+main{max-width:720px;margin:0 auto;padding:20px 16px 42px}.intro{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}.intro p{margin:0;font-weight:700;font-size:16px}.stamp{font-size:12px;color:var(--muted);margin-top:4px}.refresh{background:#e8f3fa;color:var(--blue);border:0;border-radius:12px;padding:10px 13px;font-weight:700;font-size:13px;white-space:nowrap}.banner{padding:14px 15px;margin-bottom:16px;background:#fff1da;border:1px solid #f7d69c;border-radius:14px;color:#8c4e04;font-size:14px;line-height:1.45}.banner strong{display:block;margin-bottom:2px}.banner.error{background:#feecee;border-color:#f2c5c9;color:#a12e34}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden;min-width:0;padding:12px;box-shadow:0 3px 12px #15618a0b}.photo{width:100%;aspect-ratio:1/1;background:#eaf4fa;border-radius:12px;display:grid;place-content:center;overflow:hidden;color:#76a2b9;font-size:13px;text-align:center}.photo img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}.photo-empty{font-size:40px;line-height:1}.product{margin:12px 0 3px;font-size:18px;line-height:1.1;min-height:39px;display:flex;align-items:flex-start;font-weight:800;letter-spacing:-.02em}.size{font-size:12px;color:var(--muted);margin-bottom:10px}.number{font-size:42px;font-weight:850;letter-spacing:-.04em;line-height:1;color:#087b52}.number.low{color:#b76b00}.number.out{color:#bd3737}.number.pending{color:#73899a;font-size:33px}.status{font-size:13px;margin-top:5px;font-weight:700;color:#537180}.card.low{border-color:#f2d099}.card.out{border-color:#ecc7c9}.control .cards{grid-template-columns:1fr}.control .card{display:grid;grid-template-columns:minmax(84px,113px) 1fr;gap:12px}.control .photo{grid-column:1;width:100%}.control .details{grid-column:2}.control .product{margin:1px 0 4px;min-height:0}.control .size{margin-bottom:6px}.control .number{font-size:36px}.actions{grid-column:1/-1;display:grid;gap:9px}.sell{border:0;border-radius:12px;padding:14px;background:#0766a4;color:#fff;font-size:17px;font-weight:800;min-height:49px}.admin-row{display:flex;align-items:center;gap:8px}.admin-row input{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:#12364c}.secondary{border:1px solid #c9deea;border-radius:10px;padding:11px 13px;background:#eff7fc;color:var(--blue);font-weight:700;white-space:nowrap}.photo-button{border:1px dashed #bed6e3;border-radius:10px;background:#f7fbfd;color:#1a688f;text-align:center;font-weight:700;padding:11px;font-size:14px}.admin-caption{color:var(--muted);font-size:12px;margin:0}.settings{margin-top:20px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:15px;display:grid;gap:8px}.settings p{margin:0;font-size:13px;color:var(--muted);line-height:1.4}.message{position:sticky;bottom:12px;z-index:100;background:#153c50;color:#fff;border-radius:13px;padding:12px 15px;font-size:14px;font-weight:700;box-shadow:0 5px 20px #12364c25;margin-top:15px}.message[hidden]{display:none}.empty{padding:25px 15px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:16px;color:#537180;line-height:1.5}.empty a{color:var(--blue);font-weight:700}.install-info{padding:14px 15px;background:white;border:1px solid var(--line);border-radius:14px;margin-top:18px;line-height:1.5;font-size:13px;color:#526f81}.install-info summary{cursor:pointer;color:var(--blue);font-weight:750}.install-info p{margin:8px 0 0}.foot{font-size:12px;color:var(--muted);text-align:center;margin-top:20px}
+@media(min-width:560px){.control .cards{grid-template-columns:1fr 1fr}.control .card{display:block}.control .photo{max-height:220px;aspect-ratio:1.25}.control .details{margin-top:12px}.control .actions{margin-top:12px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header class="header"><div><div class="brand">YPF TRES SOLES</div><h1>Pelotas</h1></div><a id="back" class="header-btn" href="/" hidden>← Volver al Full</a><button id="install" class="header-btn" hidden>Agregar al inicio</button></header>
+<main id="main">
+<div class="intro"><div><p id="heading">Stock disponible</p><div class="stamp" id="stamp">Cargando inventario…</div></div><button id="refresh" class="refresh" type="button">Actualizar</button></div>
+<div id="alerts" aria-live="polite"></div>
+<div id="cards" class="cards" aria-busy="true"></div>
+<div id="settings" hidden></div>
+<div id="message" class="message" role="status" hidden></div>
+<details id="installHelp" class="install-info"><summary>¿Cómo guardarlo en mi celular?</summary><p><strong>iPhone:</strong> abrí este enlace en Safari, tocá Compartir y después “Agregar a pantalla de inicio”.</p><p><strong>Android:</strong> abrí este enlace en Chrome, tocá el menú ⋮ y elegí “Instalar aplicación” o “Agregar a pantalla principal”.</p></details>
+<p class="foot" id="foot">Consulta sin cuenta ni contraseña · Se actualiza automáticamente.</p>
+</main>
+<script>
+const API='https://eodbrfdzaizopiihuryz.supabase.co',KEY='sb_publishable_DxkNoyp7w7QWM-CjnwP0lA_68CUUfpo';
+const control=new URLSearchParams(location.search).get('control')==='1';
+const sb=supabase.createClient(API,KEY,control?{}:{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let role=null,rows=[],enabled=false,busy=false,loading=false,loaded=false,lastSignature='',lastOk=0,timer=null,installPrompt=null;
+const drafts={},draftExpected={};
+function notice(text){$('message').hidden=false;$('message').textContent=text;clearTimeout(timer);timer=setTimeout(()=>$('message').hidden=true,5500)}
+function statusOf(q){return q===null?{cls:'pending',text:'Sin contar',num:'—'}:q===0?{cls:'out',text:'Agotada',num:0}:q<=2?{cls:'low',text:'¡Quedan pocas!',num:q}:{cls:'',text:'Disponibles',num:q}}
+function photoPath(path){return sb.storage.from('pelotas-photos').getPublicUrl(path).data.publicUrl}
+function updateAlerts(){
+ if(!enabled){$('alerts').innerHTML='';return}
+ const low=rows.filter(x=>x.quantity!==null&&x.quantity>0&&x.quantity<=2);
+ const out=rows.filter(x=>x.quantity===0);
+ const complete=rows.length===4&&rows.every(x=>x.quantity!==null);
+ const total=complete?rows.reduce((n,x)=>n+x.quantity,0):null;
+ let msg=[];
+ if(low.length)msg.push(low.map(x=>esc(x.name)+' · '+x.quantity).join(' / '));
+ if(out.length)msg.push('Agotadas: '+out.map(x=>esc(x.name)).join(', '));
+ if(total!==null&&total<=2)msg.unshift(total===0?'No quedan pelotas en stock.':'¡Solo quedan '+total+' en total!');
+ $('alerts').innerHTML=msg.length?'<div class="banner"><strong>⚠️ Atención: stock bajo</strong>'+msg.join('<br>')+'</div>':'';
+}
+function draw(){
+ updateAlerts();
+ if(!enabled&&role!=='manager'){
+  $('cards').className='';$('cards').innerHTML='<div class="empty">La sección de pelotas ya no está disponible.</div>';$('settings').hidden=true;return;
+ }
+ $('cards').className='cards';
+ $('cards').innerHTML=rows.map(p=>{
+  const s=statusOf(p.quantity),photo=p.photo_path?'<img src="'+esc(photoPath(p.photo_path))+'" alt="Pelota '+esc(p.name)+'" loading="lazy">':'<div><div class="photo-empty" aria-hidden="true">⚽</div><div>Sin foto</div></div>';
+  let actions='';
+  if(control){
+   actions='<div class="actions"><button type="button" class="sell" data-sell="'+p.id+'" '+(!enabled||p.quantity===null||p.quantity===0?'disabled':'')+'>− Descontar 1 pelota</button>';
+   if(role==='manager'){
+    actions+='<p class="admin-caption">Stock real (cantidad total)</p><div class="admin-row"><input type="number" min="0" max="9999" step="1" inputmode="numeric" data-qty="'+p.id+'" aria-label="Stock de '+esc(p.name)+'" value="'+esc(drafts[p.id]??p.quantity??'')+'" placeholder="Cantidad"><button class="secondary" data-set="'+p.id+'">Guardar</button></div><label class="photo-button">📷 '+(p.photo_path?'Cambiar foto':'Cargar foto')+'<input type="file" data-photo="'+p.id+'" accept="image/*" hidden></label>';
+    if(p.photo_path)actions+='<button class="secondary" data-remove="'+p.id+'">Quitar foto</button>';
+   }
+   actions+='</div>';
+  }
+  return '<article class="card '+s.cls+'"><div class="photo">'+photo+'</div><div class="details"><h2 class="product">'+esc(p.name)+'</h2><div class="size">'+esc(p.size_label)+'</div><div class="number '+s.cls+'">'+s.num+'</div><div class="status">'+s.text+'</div></div>'+actions+'</article>';
+ }).join('');
+ if(role==='manager'){
+  $('settings').hidden=false;$('settings').className='settings';
+  $('settings').innerHTML='<strong>Sección temporal</strong><p>'+(enabled?'Visible para la playa y el Full. Podés ocultarla cuando se terminen las pelotas.':'Oculta para la playa y el Full. Conserva el inventario.')+'</p><button class="secondary" id="toggle">'+(enabled?'Ocultar sección Pelotas':'Volver a mostrar Pelotas')+'</button>';
+ }else $('settings').hidden=true;
+}
+function setBusy(b){busy=b;document.querySelectorAll('[data-sell],[data-set],[data-remove],[data-photo],#toggle').forEach(el=>{if(b)el.disabled=true;else if(el.dataset.sell){const p=rows.find(x=>x.id===el.dataset.sell);el.disabled=!enabled||p?.quantity==null||p.quantity<=0}else el.disabled=false});$('refresh').disabled=b}
+async function load(){
+ if(loading||busy)return;loading=true;$('cards').setAttribute('aria-busy','true');
+ try{
+  const [setting,catalog]=await Promise.all([sb.from('pelotas_settings').select('enabled').eq('id',true).single(),sb.from('pelotas_stock').select('id,name,size_label,sort_order,quantity,photo_path,updated_at').order('sort_order')]);
+  if(setting.error)throw setting.error;if(catalog.error)throw catalog.error;
+  enabled=setting.data.enabled;rows=catalog.data||[];const sig=JSON.stringify([enabled,rows]);
+  lastOk=Date.now();loaded=true;$('stamp').textContent='Actualizado '+new Date(lastOk).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  if(lastSignature!==sig){lastSignature=sig;draw()}else updateAlerts();
+ }catch(e){
+  $('stamp').textContent='⚠️ No se pudo actualizar'+(lastOk?' · último dato '+new Date(lastOk).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'');
+  $('alerts').innerHTML='<div class="banner error"><strong>Sin conexión con el stock</strong>Las cantidades pueden no estar actualizadas. Tocá Actualizar.</div>';
+  if(!loaded)$('cards').innerHTML='<div class="empty">No pudimos recuperar el inventario. Intentá nuevamente.</div>';
+ }finally{loading=false;$('cards').setAttribute('aria-busy','false')}
+}
+async function mutate(p,action,qty=null,expected=null,path=null){
+ if(!role||busy||loading)return;
+ setBusy(true);
+ try{
+  const r=await sb.rpc('pelotas_change',{p_id:p,p_action:action,p_quantity:qty,p_expected:expected,p_photo:path});
+  if(r.error)throw r.error;
+  if(action==='sell'||action==='set'){
+   if(action==='set'){delete drafts[p];delete draftExpected[p]}
+   notice(action==='sell'?'Venta registrada · quedan '+r.data.quantity:'Stock guardado · '+r.data.quantity+' disponibles');
+  }else notice(action==='hide'?'Sección oculta':action==='show'?'Sección visible':'Foto actualizada');
+  lastSignature='';
+ }catch(e){notice('No se pudo guardar: '+e.message);lastSignature=''}
+ finally{setBusy(false);await load()}
+}
+async function compress(file){
+ if(!file.type.startsWith('image/'))throw new Error('Seleccioná una imagen');
+ if(file.size>35*1024*1024)throw new Error('La foto es demasiado grande');
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  const factor=Math.min(1,720/Math.max(img.naturalWidth,img.naturalHeight));
+  const cvs=document.createElement('canvas');cvs.width=Math.max(1,Math.round(img.naturalWidth*factor));cvs.height=Math.max(1,Math.round(img.naturalHeight*factor));
+  const ctx=cvs.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cvs.width,cvs.height);ctx.drawImage(img,0,0,cvs.width,cvs.height);
+  const blob=await new Promise((resolve,reject)=>cvs.toBlob(b=>b?resolve(b):reject(new Error('No se pudo preparar la imagen')),'image/jpeg',.78));
+  if(blob.size>1048576)throw new Error('Foto demasiado grande');return blob;
+ }finally{URL.revokeObjectURL(url)}
+}
+async function uploadPhoto(id,file){
+ if(role!=='manager'||busy||loading||!file)return;setBusy(true);
+ let path=null;const old=rows.find(x=>x.id===id)?.photo_path;
+ try{
+  notice('Preparando foto…');const blob=await compress(file);path=id+'/'+crypto.randomUUID()+'.jpg';
+  const u=await sb.storage.from('pelotas-photos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
+  if(u.error)throw u.error;
+  const r=await sb.rpc('pelotas_change',{p_id:id,p_action:'photo',p_quantity:null,p_expected:null,p_photo:path});
+  if(r.error){await sb.storage.from('pelotas-photos').remove([path]);throw r.error}
+  if(old&&old!==path)await sb.storage.from('pelotas-photos').remove([old]);
+  notice('Foto guardada');lastSignature='';
+ }catch(e){notice('No se pudo cargar la foto: '+e.message)}
+ finally{setBusy(false);await load()}
+}
+$('cards').addEventListener('input',e=>{if(e.target.dataset.qty){const id=e.target.dataset.qty;if(!Object.prototype.hasOwnProperty.call(drafts,id))draftExpected[id]=rows.find(x=>x.id===id)?.quantity??null;drafts[id]=e.target.value}});
+$('cards').addEventListener('change',e=>{if(e.target.dataset.photo)uploadPhoto(e.target.dataset.photo,e.target.files[0])});
+$('cards').addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b||busy||loading)return;
+ if(b.dataset.sell){await mutate(b.dataset.sell,'sell');return}
+ if(b.dataset.set&&role==='manager'){
+  const id=b.dataset.set,p=rows.find(x=>x.id===id),raw=$('cards').querySelector('[data-qty="'+id+'"]').value.trim(),qty=Number(raw);
+  if(!raw||!Number.isInteger(qty)||qty<0||qty>9999){notice('Ingresá una cantidad entera válida.');return}
+  const expected=Object.prototype.hasOwnProperty.call(draftExpected,id)?draftExpected[id]:p.quantity;
+  if(expected!==p.quantity){delete drafts[id];delete draftExpected[id];lastSignature='';draw();notice('El stock cambió mientras editabas. Revisá la cantidad y volvé a cargarla.');return;}
+  if(confirm('¿Guardar '+qty+' unidades de '+p.name+' como stock real?'))await mutate(id,'set',qty,expected);
+ }
+ if(b.dataset.remove&&role==='manager'){
+  const id=b.dataset.remove,p=rows.find(x=>x.id===id);
+  if(!confirm('¿Quitar la foto de '+p.name+'?'))return;
+  setBusy(true);
+  try{
+   const r=await sb.rpc('pelotas_change',{p_id:id,p_action:'photo',p_quantity:null,p_expected:null,p_photo:null});if(r.error)throw r.error;
+   if(p.photo_path)await sb.storage.from('pelotas-photos').remove([p.photo_path]);notice('Foto quitada');lastSignature='';
+  }catch(err){notice('No se pudo quitar: '+err.message)}finally{setBusy(false);await load()}
+ }
+});
+$('settings').addEventListener('click',e=>{
+ if(e.target.id==='toggle'&&role==='manager'&&confirm(enabled?'¿Ocultar Pelotas para los playeros y el Full?':'¿Volver a mostrar la sección Pelotas?'))mutate(null,enabled?'hide':'show')
+});
+$('refresh').onclick=()=>load();
+window.addEventListener('beforeinstallprompt',e=>{if(control)return;e.preventDefault();installPrompt=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true}else $('installHelp').open=true};
+async function init(){
+ if(control){
+  document.body.classList.add('control');$('back').hidden=false;$('installHelp').hidden=true;$('foot').textContent='Los descuentos se registran en el momento, independientemente del cierre de turno.';$('heading').textContent='Descontar pelotas';
+  try{
+   const u=await sb.auth.getUser();if(u.error||!u.data.user)throw new Error('Ingresá primero a la app del Full.');
+   const p=await sb.from('profiles').select('role,active').eq('id',u.data.user.id).single();
+   if(p.error||!p.data.active||!['manager','employee'].includes(p.data.role))throw new Error('Acceso solo para el personal del Full.');
+   role=p.data.role;if(role==='manager')$('heading').textContent='Control de pelotas';
+  }catch(e){$('cards').className='';$('cards').innerHTML='<div class="empty">'+esc(e.message)+'<p><a href="/">Entrar al Full →</a></p></div>';$('stamp').textContent='Sin sesión';$('refresh').disabled=true;return}
+ }
+ await load();
+ setInterval(()=>{if(!document.hidden&&!busy&&!document.activeElement?.matches('[data-qty]'))load()},12000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+ window.addEventListener('online',()=>load());
+ if(!control&&!matchMedia('(display-mode: standalone)').matches)$('install').hidden=false;
+ if(!control&&'serviceWorker' in navigator)navigator.serviceWorker.register('/pelotas-sw.js',{scope:'/pelotas.html'}).catch(()=>{});
+}
+init();
+</script>
+</body>
+</html>
