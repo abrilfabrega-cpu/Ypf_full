@@ -27,7 +27,7 @@ main{max-width:720px;margin:0 auto;padding:20px 16px 42px}.intro{display:flex;al
 <div id="settings" hidden></div>
 <div id="message" class="message" role="status" hidden></div>
 <details id="installHelp" class="install-info"><summary>¿Cómo guardarlo en mi celular?</summary><p><strong>iPhone:</strong> abrí este enlace en Safari, tocá Compartir y después “Agregar a pantalla de inicio”.</p><p><strong>Android:</strong> abrí este enlace en Chrome, tocá el menú ⋮ y elegí “Instalar aplicación” o “Agregar a pantalla principal”.</p></details>
-<p class="foot" id="foot">Consulta sin cuenta ni contraseña · Se actualiza automáticamente.</p>
+<p class="foot" id="foot">Consulta sin cuenta ni contraseña · Stock en vivo.</p>
 </main>
 <script>
 const API='https://eodbrfdzaizopiihuryz.supabase.co',KEY='sb_publishable_DxkNoyp7w7QWM-CjnwP0lA_68CUUfpo';
@@ -36,6 +36,7 @@ const sb=supabase.createClient(API,KEY,control?{}:{auth:{persistSession:false,au
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let role=null,rows=[],enabled=false,busy=false,loading=false,loaded=false,lastSignature='',lastOk=0,timer=null,installPrompt=null;
+let refreshPending=false,liveConnected=false,liveChannel=null;
 const drafts={},draftExpected={};
 function notice(text){$('message').hidden=false;$('message').textContent=text;clearTimeout(timer);timer=setTimeout(()=>$('message').hidden=true,5500)}
 function statusOf(q){return q===null?{cls:'pending',text:'Sin contar',num:'—'}:q===0?{cls:'out',text:'Agotada',num:0}:q<=2?{cls:'low',text:'¡Quedan pocas!',num:q}:{cls:'',text:'Disponibles',num:q}}
@@ -77,28 +78,47 @@ function draw(){
  }else $('settings').hidden=true;
 }
 function setBusy(b){busy=b;document.querySelectorAll('[data-sell],[data-set],[data-remove],[data-photo],#toggle').forEach(el=>{if(b)el.disabled=true;else if(el.dataset.sell){const p=rows.find(x=>x.id===el.dataset.sell);el.disabled=!enabled||p?.quantity==null||p.quantity<=0}else el.disabled=false});$('refresh').disabled=b}
+function showUpdated(){if(lastOk)$('stamp').textContent=(liveConnected?'En vivo · ':'Actualizado ')+new Date(lastOk).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function realtimeRefresh(){
+ if(document.hidden||busy||loading||document.activeElement?.matches('[data-qty]')){refreshPending=true;return;}
+ load();
+}
+function startRealtime(){
+ if(liveChannel)return;
+ liveChannel=sb.channel('pelotas_live_catalog')
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'pelotas_stock'},realtimeRefresh)
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'pelotas_settings'},realtimeRefresh)
+  .subscribe(status=>{
+   liveConnected=status==='SUBSCRIBED';
+   if(liveConnected){realtimeRefresh();showUpdated();}
+  });
+}
 async function load(){
- if(loading||busy)return;loading=true;$('cards').setAttribute('aria-busy','true');
+ if(loading||busy){refreshPending=true;return;}
+ refreshPending=false;loading=true;$('cards').setAttribute('aria-busy','true');
  try{
   const [setting,catalog]=await Promise.all([sb.from('pelotas_settings').select('enabled').eq('id',true).single(),sb.from('pelotas_stock').select('id,name,size_label,sort_order,quantity,photo_path,updated_at').order('sort_order')]);
   if(setting.error)throw setting.error;if(catalog.error)throw catalog.error;
+  if(busy){refreshPending=true;return;}
   enabled=setting.data.enabled;rows=catalog.data||[];const sig=JSON.stringify([enabled,rows]);
-  lastOk=Date.now();loaded=true;$('stamp').textContent='Actualizado '+new Date(lastOk).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  lastOk=Date.now();loaded=true;showUpdated();
   if(lastSignature!==sig){lastSignature=sig;draw()}else updateAlerts();
  }catch(e){
   $('stamp').textContent='⚠️ No se pudo actualizar'+(lastOk?' · último dato '+new Date(lastOk).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'');
   $('alerts').innerHTML='<div class="banner error"><strong>Sin conexión con el stock</strong>Las cantidades pueden no estar actualizadas. Tocá Actualizar.</div>';
   if(!loaded)$('cards').innerHTML='<div class="empty">No pudimos recuperar el inventario. Intentá nuevamente.</div>';
- }finally{loading=false;$('cards').setAttribute('aria-busy','false')}
+ }finally{loading=false;$('cards').setAttribute('aria-busy','false');if(refreshPending&&!busy&&!document.hidden&&!document.activeElement?.matches('[data-qty]'))queueMicrotask(realtimeRefresh)}
 }
 async function mutate(p,action,qty=null,expected=null,path=null){
- if(!role||busy||loading)return;
+ if(!role||busy||!loaded)return;
  setBusy(true);
  try{
   const r=await sb.rpc('pelotas_change',{p_id:p,p_action:action,p_quantity:qty,p_expected:expected,p_photo:path});
   if(r.error)throw r.error;
   if(action==='sell'||action==='set'){
    if(action==='set'){delete drafts[p];delete draftExpected[p]}
+   const row=rows.find(x=>x.id===p);
+   if(row){row.quantity=r.data.quantity;lastOk=Date.now();draw();setBusy(true);showUpdated();}
    notice(action==='sell'?'Venta registrada · quedan '+r.data.quantity:'Stock guardado · '+r.data.quantity+' disponibles');
   }else notice(action==='hide'?'Sección oculta':action==='show'?'Sección visible':'Foto actualizada');
   lastSignature='';
@@ -135,7 +155,7 @@ async function uploadPhoto(id,file){
 $('cards').addEventListener('input',e=>{if(e.target.dataset.qty){const id=e.target.dataset.qty;if(!Object.prototype.hasOwnProperty.call(drafts,id))draftExpected[id]=rows.find(x=>x.id===id)?.quantity??null;drafts[id]=e.target.value}});
 $('cards').addEventListener('change',e=>{if(e.target.dataset.photo)uploadPhoto(e.target.dataset.photo,e.target.files[0])});
 $('cards').addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b||busy||loading)return;
+ const b=e.target.closest('button');if(!b||busy||!loaded)return;
  if(b.dataset.sell){await mutate(b.dataset.sell,'sell');return}
  if(b.dataset.set&&role==='manager'){
   const id=b.dataset.set,p=rows.find(x=>x.id===id),raw=$('cards').querySelector('[data-qty="'+id+'"]').value.trim(),qty=Number(raw);
@@ -170,9 +190,11 @@ async function init(){
    role=p.data.role;if(role==='manager')$('heading').textContent='Control de pelotas';
   }catch(e){$('cards').className='';$('cards').innerHTML='<div class="empty">'+esc(e.message)+'<p><a href="/">Entrar al Full →</a></p></div>';$('stamp').textContent='Sin sesión';$('refresh').disabled=true;return}
  }
- await load();
- setInterval(()=>{if(!document.hidden&&!busy&&!document.activeElement?.matches('[data-qty]'))load()},12000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+ startRealtime();await load();
+ let lastPoll=Date.now();
+ setInterval(()=>{const delay=liveConnected?30000:4000;if(Date.now()-lastPoll>=delay&&!document.hidden&&!busy&&!document.activeElement?.matches('[data-qty]')){lastPoll=Date.now();realtimeRefresh()}},1000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)realtimeRefresh()});
+ $('cards').addEventListener('focusout',()=>{if(refreshPending)setTimeout(realtimeRefresh,0)});
  window.addEventListener('online',()=>load());
  if(!control&&!matchMedia('(display-mode: standalone)').matches)$('install').hidden=false;
  if(!control&&'serviceWorker' in navigator)navigator.serviceWorker.register('/pelotas-sw.js',{scope:'/pelotas.html'}).catch(()=>{});
