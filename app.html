@@ -426,11 +426,19 @@ Cerrar sesión
 </button>
 `;
 updatePelotasAccess();
+startPelotasAccessLive();
 refreshPelotasAccess();
 }
 
-let pelotasAccessData=null,pelotasAccessBusy=false;
-function openPelotas(){window.top.location.href='/pelotas.html?control=1';}
+let pelotasAccessData=null,pelotasAccessBusy=false,pelotasAccessPending=false,pelotasAccessChannel=null,pelotasAccessLive=false;
+function openPelotas(){window.top.location.href='/pelotas.html?control=1&v=live2';}
+function startPelotasAccessLive(){
+ if(!me||pelotasAccessChannel)return;
+ pelotasAccessChannel=sb.channel('pelotas_main_menu')
+ .on('postgres_changes',{event:'UPDATE',schema:'public',table:'pelotas_stock'},()=>refreshPelotasAccess())
+ .on('postgres_changes',{event:'UPDATE',schema:'public',table:'pelotas_settings'},()=>refreshPelotasAccess())
+ .subscribe(status=>{pelotasAccessLive=status==='SUBSCRIBED';if(pelotasAccessLive)refreshPelotasAccess()});
+}
 function updatePelotasAccess(){
  const box=$('pelotasQuickAccess');if(!box||!me)return;
  const visible=pelotasAccessData?.enabled!==false;
@@ -445,14 +453,15 @@ function updatePelotasAccess(){
  warning.style.display=visible&&parts.length?'block':'none';
 }
 async function refreshPelotasAccess(){
- if(!me||pelotasAccessBusy)return;pelotasAccessBusy=true;
+ if(!me)return;if(pelotasAccessBusy){pelotasAccessPending=true;return;}pelotasAccessPending=false;pelotasAccessBusy=true;
  try{
  const [cfg,stock]=await Promise.all([sb.from('pelotas_settings').select('enabled').eq('id',true).single(),sb.from('pelotas_stock').select('id,name,quantity')]);
  if(cfg.error||stock.error)throw cfg.error||stock.error;
  pelotasAccessData={enabled:cfg.data.enabled,stock:stock.data||[]};updatePelotasAccess();
- }catch(e){console.warn('Stock de pelotas',e);}finally{pelotasAccessBusy=false;}
+ }catch(e){console.warn('Stock de pelotas',e);}finally{pelotasAccessBusy=false;if(pelotasAccessPending&&!document.hidden)queueMicrotask(refreshPelotasAccess);}
 }
-setInterval(()=>{if(!document.hidden)refreshPelotasAccess()},12000);
+setInterval(()=>{if(!document.hidden&&!pelotasAccessLive)refreshPelotasAccess()},6000);
+setInterval(()=>{if(!document.hidden&&pelotasAccessLive)refreshPelotasAccess()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPelotasAccess()});
 
 function employeeHome(){
